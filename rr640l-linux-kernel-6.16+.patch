@@ -1,0 +1,106 @@
+--- ./inc/linux_32mpa/Makefile.def.ORIGINAL	2025-07-07 00:40:16.000000000 -0300
++++ ./inc/linux_32mpa/Makefile.def	2026-06-28 21:54:57.221728205 -0300
+@@ -175,7 +175,7 @@ $(CURDIR)/.build/Makefile:
+ 	@echo >>$@
+ 	@echo '$$(TARGETNAME)-objs := $$(TARGETOBJS) $$(TARGETMODS)' >>$@
+ 	@echo >>$@
+-	@echo 'EXTRA_CFLAGS := $(C_DEFINES) -Idrivers/scsi -I$$(HPT_ROOT)/inc/linux_32mpa -I$$(HPT_ROOT)/inc -I$$(HPT_ROOT)/osm/linux' >>$@
++	@echo 'ccflags-y := $(C_DEFINES) -Idrivers/scsi -I$$(HPT_ROOT)/inc/linux_32mpa -I$$(HPT_ROOT)/inc -I$$(HPT_ROOT)/osm/linux' >>$@
+ 	@echo >>$@
+ 	@echo '$$(addprefix $$(obj)/,$$(TARGETOBJS:.o=.c)): FORCE' >>$@
+ 	@echo '	@{ test -f $(CURDIR)/$$(notdir $$@) && cp -f $(CURDIR)/$$(notdir $$@) $$@; } ||\' >>$@
+--- ./osm/linux/os_linux.c.ORIGINAL	2025-06-03 23:29:44.000000000 -0300
++++ ./osm/linux/os_linux.c	2026-06-28 22:03:41.290199669 -0300
+@@ -703,7 +703,7 @@ HPT_U8 os_get_vbus_seq(void *osext)
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(4,15,0)
+ static void os_timer_for_ldm(struct timer_list *t)
+ {
+-        PVBUS_EXT vbus_ext = (PVBUS_EXT)from_timer(vbus_ext, t, timer);
++        PVBUS_EXT vbus_ext = (PVBUS_EXT)timer_container_of(vbus_ext, t, timer);
+         unsigned long flags;
+ 
+         spin_lock_irqsave(vbus_ext->lock, flags);
+@@ -728,7 +728,7 @@ void  os_request_timer(void * osext, HPT
+ 
+ 	HPT_ASSERT(vbus_ext->ext_type==EXT_TYPE_VBUS);
+ 
+-	del_timer(&vbus_ext->timer);
++	timer_delete(&vbus_ext->timer);
+ 	vbus_ext->timer.function = os_timer_for_ldm;
+ #if LINUX_VERSION_CODE < KERNEL_VERSION(4,15,0)
+ 	vbus_ext->timer.data = (unsigned long)vbus_ext;
+--- ./osm/linux/osm_linux.c.ORIGINAL	2025-06-04 03:51:02.000000000 -0300
++++ ./osm/linux/osm_linux.c	2026-06-28 22:16:32.831135771 -0300
+@@ -1878,7 +1878,7 @@ void blk_queue_max_hw_sectors(struct req
+ 	if (limits->max_user_sectors)
+ 		max_sectors = min(max_sectors, limits->max_user_sectors);
+ 	else
+-		max_sectors = min(max_sectors, BLK_DEF_MAX_SECTORS_CAP);
++		max_sectors = min(max_sectors, BLK_SAFE_MAX_SECTORS);
+ 
+ 	max_sectors = round_down(max_sectors,
+ 				 limits->logical_block_size >> SECTOR_SHIFT);
+@@ -1971,7 +1971,7 @@ static void hpt_flush_done(PCOMMAND pCmd
+ static void cmd_timeout_sem(struct timer_list *t)
+ {
+ 	PSEM_TIMER psem_tm;
+-	psem_tm = (PSEM_TIMER)from_timer(psem_tm, t, timer);
++	psem_tm = (PSEM_TIMER)timer_container_of(psem_tm, t, timer);
+ 	up(&psem_tm->sem);
+ }
+ #else 
+@@ -2034,10 +2034,10 @@ wait:
+ 		if (down_interruptible(&sem_tm.sem))
+ 			down(&sem_tm.sem);
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(4,15,0)
+-		del_timer_sync(&sem_tm.timer);
+-		destroy_timer_on_stack(&sem_tm.timer);
++		timer_delete_sync(&sem_tm.timer);
++		timer_destroy_on_stack(&sem_tm.timer);
+ #else 
+-		del_timer(&sem_tm.timer);
++		timer_delete(&sem_tm.timer);
+ #endif
+ 	}
+ 
+@@ -2091,7 +2091,7 @@ static void hpt_cleanup(PVBUS_EXT vbus_e
+ 
+ 	spin_lock_irqsave(vbus_ext->lock, flags);
+ 
+-	del_timer_sync(&vbus_ext->timer);
++	timer_delete_sync(&vbus_ext->timer);
+ 	ldm_shutdown(vbus);
+ 
+ 	spin_unlock_irqrestore(vbus_ext->lock, flags);
+@@ -2315,7 +2315,7 @@ static void hpt_ioctl_timeout(struct tim
+ {
+ 
+ 	PSEM_TIMER psem_tm;
+-	psem_tm = (PSEM_TIMER)from_timer(psem_tm, t, timer);
++	psem_tm = (PSEM_TIMER)timer_container_of(psem_tm, t, timer);
+ 	up(&psem_tm->sem);
+ }
+ #else 
+@@ -2364,10 +2364,10 @@ wait:
+ 		if (down_interruptible(&sem_tm.sem))
+ 			down(&sem_tm.sem);
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(4,15,0)		
+-		del_timer_sync(&sem_tm.timer);
+-		destroy_timer_on_stack(&sem_tm.timer);
++		timer_delete_sync(&sem_tm.timer);
++		timer_destroy_on_stack(&sem_tm.timer);
+ #else 
+-		del_timer(&sem_tm.timer);
++		timer_delete(&sem_tm.timer);
+ #endif
+ 	}
+ 
+@@ -3071,7 +3071,7 @@ found:
+ 
+ 		spin_lock_irqsave(vbus_ext->lock, flags);
+ 
+-		del_timer_sync(&vbus_ext->timer);
++		timer_delete_sync(&vbus_ext->timer);
+ 		ldm_shutdown(vbus);
+ 
+ 		spin_unlock_irqrestore(vbus_ext->lock, flags);
