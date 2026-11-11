@@ -2,14 +2,14 @@
 
 This repository provides a unified patch file updating the official
 HighPoint out-of-tree storage driver source to compile cleanly against
-modern Linux kernels (Tested on `6.18.x`). It resolves multiple fatal
-compilation errors introduced by the removal of legacy kernel macros,
-block layer constants, and historical Timer API subsystems.
+modern Linux kernels (latest tested is `7.3.x`). It resolves multiple
+fatal compilation errors introduced by the removal of legacy kernel
+macros, block layer constants, and historical Timer API subsystems.
 
 ### Compatibility Note
 
-*   **Supported Kernels**: Tested on Linux `6.18.x`. It is built to
- resolve structural deprecations finalized between the Linux
+*   **Supported Kernels**: Tested on Linux `6.18.x` and `7.3.x`. It is
+ built to resolve structural deprecations finalized between the Linux
  `6.15.x` and `6.16.x` development cycles.
 *   **Legacy Kernels**: Applying this patch **breaks backwards
  compatibility** for older kernel branches (such as Linux `6.12.x`
